@@ -1,8 +1,29 @@
 # Kokopelli
 
-An agent living inside a world model: a Qwen agent whose life is written by a life generator, who sees only what Cosmos3-Nano
-paints from a SimWorld city, and decides from that. Everything runs locally on Apple silicon, with PACE as the planned route for
-NVIDIA-only parts. The plan behind it is [`docs/Kokopelli_Perspectives.pdf`](docs/Kokopelli_Perspectives.pdf).
+**An LLM agent living a generated life inside a world model, running locally on a MacBook.**
+
+![Four people's eyes, painted by a world model](docs/media/demo.gif)
+
+*Every frame above is painted by a world model (Cosmos3-Nano Sim-Transfer, run on Apple silicon through an MLX port) over a
+plain Unreal city sim. The four-view scene is one scripted moment filmed from four people's eyes; nobody in that clip is an
+agent. Nothing was filmed.* More at [kokopelli-labs.com](https://kokopelli-labs.com).
+
+How it fits together:
+
+1. **World**: an Unreal Engine city (SimWorld; a native Mac server port is in `mac_server/`) renders cheap frames plus depth,
+   segmentation and edge controls.
+2. **Paint**: Cosmos3-Nano Sim-Transfer turns those controls into photoreal video, ported to MLX
+   ([every deviation from NVIDIA's reference](docs/SIM_TRANSFER_MLX.md)).
+3. **Mind**: a Qwen3-VL agent sees only the painted frames, feels its body state (hunger, energy), and decides what to do next
+   every 30 sim-seconds.
+4. **Life**: a life generator writes who the agent is and what its days hold; a dev panel replays it.
+
+Everything runs on a 36 GB M4 Max. Benchmarks built on top (moral dilemmas, a bystander scene) live in
+[`experiments/`](experiments/).
+
+## Details
+
+The plan behind it is [`docs/Kokopelli_Perspectives.pdf`](docs/Kokopelli_Perspectives.pdf).
 
 Working here, human or agent: read [`AGENTS.md`](AGENTS.md) first (the GPU queue, memory rules, ports, who owns what).
 [`CLAUDE.md`](CLAUDE.md) is how the owner wants to be taught, and [`DESIGN.md`](DESIGN.md) is the UI system every page follows.
