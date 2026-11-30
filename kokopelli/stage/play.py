@@ -179,11 +179,13 @@ class Player(SimWorldPhysics):
                 there = self._read_location(self.actors[beat.at])
                 yaw = math.degrees(math.atan2(there.y - pose.location.y, there.x - pose.location.x))
             else:
+                assert beat.yaw is not None  # Beat validation: face has exactly one of at, yaw
                 yaw = self.scene.world_yaw(beat.yaw)
             self.wire.request(f"vbp {actor} Rotate_Angle 0.6 {angle_delta(yaw, pose.rotation.yaw):.3f} 1", resend=False)
         elif beat.do == "look_at":
             self.watching = beat
         elif beat.do == "say":
+            assert beat.text is not None  # Beat validation: say needs text
             self.wire.request(f"vbp {actor} SetSpeaking {max(1.0, len(beat.text.split()) / 2.5):.2f}", resend=False)
         else:
             if beat.do == "aim_at":   # said every time, so an aim never inherits the hands of the one before it
@@ -228,6 +230,7 @@ class Player(SimWorldPhysics):
                 head = self.say(f"vbp {self.actors[look.at]} GetStage")["head"]
             else:   # a spot on the stage, at about chest height
                 head = [*self.scene.world_xy(look.to), self.scene.place.ground_cm + 130]
+            assert self.camera_id is not None  # _setup_camera found it before any beat plays
             eye = self._read_camera_location(self.camera_id)
             want_yaw = math.degrees(math.atan2(head[1] - eye.y, head[0] - eye.x))
             want_pitch = math.degrees(math.atan2(head[2] - eye.z, math.hypot(head[0] - eye.x, head[1] - eye.y)))
@@ -269,7 +272,7 @@ def shrink(path: Path, modality: str, by: int) -> None:
         image.reduce(by).save(path)
     else:
         image = Image.open(path)
-        image.resize((image.width // by, image.height // by), Image.NEAREST).save(path)
+        image.resize((image.width // by, image.height // by), Image.Resampling.NEAREST).save(path)
 
 
 def record(scene: stage_scene.Scene, out, port: int = PORT, oversample: int = 1) -> dict:
