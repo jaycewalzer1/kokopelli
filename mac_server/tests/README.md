@@ -8,6 +8,7 @@ wire-protocol checks they use raw sockets instead.
 | File | Purpose |
 |---|---|
 | `test_bodies.py` | Realistic bodies (`m6`): SetBody/GetBody, fallback chain, capsule/speed unchanged, eye camera height, hand-socket carry, one seg id, near/far tier switch + hysteresis + cap, crossfade, pose continuity. See `city/bodies/ANIMATION.md`. |
+| `test_stage.py` | Staged scenes (`m7`): the held item as its own actor and mask colour, aim (body turns, muzzle points at the target), one use = one flash, hands up, fall and get up. An agent's own body in its own eye camera: visible from the neck down when it looks down, its pistol and forearms in view when it aims. Needs the scene server (`tools/stage/serve.sh`, port 9005); skips on the mock and on older servers. See `../docs/STAGE.md`. |
 | `test_conformance.py` | Tests grouped by milestone with markers `m0`..`m5`. Tests marked `should` are recommended behavior, not strictly required. |
 | `conftest.py` | Fixtures: one shared client, a raw socket helper, and per-test cleanup of `GEN_*`/`CT_*` objects. |
 | `mock_server.py` | A pure-stdlib Python fake of the server. It covers M0/M1 and exists to check that the tests themselves are correct. |

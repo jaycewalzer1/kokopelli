@@ -24,14 +24,17 @@ UMaterialInstanceDynamic* USimCVCameraComponent::GetAnnotationMaterial(const FCo
 	UMaterialInterface* Skinned = nullptr;
 	if (bSkinned && !Settings->SkeletalAnnotationMaterial.IsNull())
 	{
+		// Only this weak pointer and the cameras' material instances hold the material. When the last camera goes
+		// (a client clears its world and runs clean_garbage) it is collected, so load it again instead of trusting a
+		// first try: otherwise every later run on this server paints skinned meshes in the default grey.
 		static TWeakObjectPtr<UMaterialInterface> Cached;
-		static bool bTried = false;
-		if (!bTried)
+		static bool bWarned = false;
+		if (!Cached.IsValid())
 		{
-			bTried = true;
 			Cached = Cast<UMaterialInterface>(Settings->SkeletalAnnotationMaterial.TryLoad());
-			if (!Cached.IsValid())
+			if (!Cached.IsValid() && !bWarned)
 			{
+				bWarned = true;
 				UE_LOG(LogSimCV, Warning, TEXT("SkeletalAnnotationMaterial '%s' could not be loaded; skinned meshes use AnnotationMaterial"),
 					*Settings->SkeletalAnnotationMaterial.ToString());
 			}
@@ -79,10 +82,13 @@ bool USimCVCameraComponent::CaptureObjectMask(TArray<FColor>& OutPixels)
 	for (TActorIterator<AActor> It(World); It; ++It)
 	{
 		AActor* Actor = *It;
-		if (Actor->IsHidden() || Actor == GetOwner())
+		if (Actor->IsHidden())
 		{
 			continue;
 		}
+		// The camera's own actor is in the mask exactly as far as it is in the picture: whatever it has put on the
+		// hidden list (an agent's head and hair, or its whole body) stays out, the rest (its arms, its feet) is drawn.
+		const bool bOwn = Actor == GetOwner();
 		UMaterialInstanceDynamic* Material = GetAnnotationMaterial(SimCV::GetAnnotationColor(Actor));
 		if (!Material)
 		{
@@ -91,7 +97,7 @@ bool USimCVCameraComponent::CaptureObjectMask(TArray<FColor>& OutPixels)
 		TInlineComponentArray<UMeshComponent*> Meshes(Actor);
 		for (UMeshComponent* Mesh : Meshes)
 		{
-			if (!Mesh->IsRegistered() || !Mesh->IsVisible() || Clean.Hides(Mesh))
+			if (!Mesh->IsRegistered() || !Mesh->IsVisible() || Clean.Hides(Mesh) || (bOwn && HiddenComponents.Contains(Mesh)))
 			{
 				continue;
 			}

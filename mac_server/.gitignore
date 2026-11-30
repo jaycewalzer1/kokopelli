@@ -8,3 +8,8 @@ Plugins/*/Intermediate/
 Packaged/
 # Build/ holds Unreal's per-platform inputs (Build/Mac/Resources); only its generated parts are ignored.
 Build/**/UBTGenerated/
+
+# Local MetaHuman character assets (~2.5 GB) and per-build generated files.
+Content/Characters/
+Build/Mac/FileOpenOrder/
+Build/Mac/*.PackageVersionCounter

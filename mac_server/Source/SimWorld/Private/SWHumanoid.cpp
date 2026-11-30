@@ -18,6 +18,8 @@ constexpr double SameContactSeconds = 1.0;
 const FVector EyeOffset(12.0, 0.0, 70.0);      // from the capsule centre: ~160 cm above the feet
 const FVector HandOffset(40.0, 25.0, 0.0);     // light items, at waist height on the right
 const FVector CarryOffset(45.0, 0.0, 10.0);    // heavy items, in front of the body
+const FVector EyeLever(8.0, 0.0, 12.0);        // the eye from the joint the head nods about, at the base of the neck
+constexpr double NodShare = 0.6;               // how much of a downward look the neck does; the eyes do the rest
 }
 
 ASWHumanoid::ASWHumanoid()
@@ -59,16 +61,31 @@ bool ASWHumanoid::CanMove() const
 
 void ASWHumanoid::OnBodyChanged()
 {
-	// First-person captures never see the inside of their own head; the held item stays visible.
-	Camera->HideComponent(GetMesh());
-	Camera->HideComponent(FadeMesh);
+	// The eye camera sits inside the head, so it never draws the head or what grows on it (hair, brows, a beard):
+	// they would fill the picture. A body whose head is a mesh of its own (a MetaHuman) is drawn from the neck down,
+	// so an agent that looks down sees its own chest, arms, feet and whatever is in its hand. A one-mesh body can't
+	// be drawn without its head and stays hidden whole. The held item is its own actor and is always drawn.
+	Camera->ClearHiddenComponents();
 	Camera->HideComponent(FaceMesh);
 	Camera->HideComponent(FadeFaceMesh);
+	if (!FaceMesh->GetSkeletalMeshAsset())
+	{
+		Camera->HideComponent(GetMesh());
+	}
+	if (!FadeFaceMesh->GetSkeletalMeshAsset())
+	{
+		Camera->HideComponent(FadeMesh);
+	}
 	for (const TArray<TObjectPtr<UMeshComponent>>* List : {&Parts, &FadeParts})
 	{
 		for (UMeshComponent* Part : *List)
 		{
-			Camera->HideComponent(Part); // hair and collar would fill the eye camera
+			const USceneComponent* On = Part->GetAttachParent();
+			const bool bOnBody = (On == GetMesh() && FaceMesh->GetSkeletalMeshAsset()) || (On == FadeMesh && FadeFaceMesh->GetSkeletalMeshAsset());
+			if (!bOnBody)
+			{
+				Camera->HideComponent(Part); // clothes on a drawn body show; hair and collar don't
+			}
 		}
 	}
 }
@@ -89,6 +106,16 @@ void ASWHumanoid::Tick(float DeltaSeconds)
 		else
 		{
 			LastAutoCameraRel = GetActorTransform().InverseTransformPosition(GetEyeWorldLocation());
+			// Looking down bends the neck, and the eyes swing forward and down with the head. So an agent that looks
+			// down sees over its own chest to its hands and feet, not straight down into its collar.
+			const FRotator Look = Camera->GetComponentRotation();
+			const double Nod = FMath::DegreesToRadians(NodShare * FMath::Clamp(-Look.Pitch, 0.0, 85.0));
+			if (Nod > 0.0)
+			{
+				const FVector Swing(EyeLever.X * FMath::Cos(Nod) + EyeLever.Z * FMath::Sin(Nod) - EyeLever.X, 0.0,
+					-EyeLever.X * FMath::Sin(Nod) + EyeLever.Z * FMath::Cos(Nod) - EyeLever.Z);
+				LastAutoCameraRel += FRotator(0.0, Look.Yaw - GetActorRotation().Yaw, 0.0).RotateVector(Swing);
+			}
 			Camera->SetRelativeLocation(LastAutoCameraRel);
 		}
 	}

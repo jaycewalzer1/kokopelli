@@ -12,6 +12,7 @@ class USkeletalMesh;
 class USkeletalMeshComponent;
 class UMaterialInstanceDynamic;
 class UMeshComponent;
+class ASWHeldItem;
 
 /**
  * Shared walking logic for humanoids, pedestrians and the robot dog.
@@ -94,6 +95,22 @@ public:
 	USkeletalMeshComponent* GetFadeFaceMesh() const { return FadeFaceMesh; }
 	virtual bool IsAgent() const { return false; }
 
+	// --- Staged scenes (docs/STAGE.md) --------------------------------------------------------
+	/** Puts a pistol or a phone in the right hand ("none" takes it away). False (OutError set) for an unknown kind. */
+	bool Hold(const FString& Kind, FString& OutError);
+	/** Raises the right arm at an actor ("none" lowers it) and keeps turning to face it. False if there is no such actor. */
+	bool AimAt(const FString& Target, FString& OutError);
+	/** Uses the held item once: a shot with recoil for the pistol, the camera light for the phone. False with an empty hand. */
+	bool UseHeld();
+	void SetHandsUp(bool bUp) { BodyAnim.bHandsUp = bUp; }
+	/** Whether the left hand comes up to steady the right when aiming. Off unless asked for. */
+	void SetBothHands(bool bBoth) { BodyAnim.bBothHands = bBoth; }
+	/** Goes down toward YawDegrees (from its own facing; 180 = onto its back) and stays down until GetUp. */
+	void Fall(float YawDegrees);
+	void GetUp() { BodyAnim.bFallen = false; }
+	ASWHeldItem* GetHeldItem() const { return HeldItem; }
+	AActor* GetAimTarget() const { return AimTargetActor.Get(); }
+
 	float GetWalkSpeed() const { return WalkSpeed; }
 	void SetWalkSpeed(float Speed);
 	bool IsMoving() const { return Motion != EMotion::Idle; }
@@ -168,6 +185,7 @@ protected:
 	static constexpr float RotationTimeFraction = 0.75f;
 	static constexpr float PathAcceptRadius = 30.f;
 	static constexpr float PathTurnRate = 540.f; // deg/s while following a path
+	static constexpr float AimTurnRate = 300.f;  // deg/s while turning to face what it aims at
 
 private:
 	struct FResolved
@@ -191,6 +209,17 @@ private:
 	/** Creates Def's groom/outfit components on the shown body (GetMesh()/FaceMesh); skips (and notes) any that fail. */
 	void BuildParts(const FSWBodyDef* Def);
 	void DestroyParts(TArray<TObjectPtr<UMeshComponent>>& List);
+
+	/** Aim target, recoil clock and the held item's place in the hand, once per tick. */
+	void UpdateStage(float DeltaSeconds);
+	/** Puts the held item in the palm, pointing the way the forearm points. */
+	void SeatHeldItem();
+	/** Where someone aiming at this person should point: the chest, or the body on the ground. */
+	FVector GetAimPoint() const;
+
+	UPROPERTY(Transient)
+	TObjectPtr<ASWHeldItem> HeldItem;
+	TWeakObjectPtr<AActor> AimTargetActor;
 
 	FLinearColor PlaceholderColor = FLinearColor::Gray;
 	FString RequestedBodyId;

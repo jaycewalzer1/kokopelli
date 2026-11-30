@@ -22,6 +22,7 @@ constexpr float DefaultWalkSpeed = 150.f; // until a clip is measured
 constexpr float DefaultRunSpeed = 380.f;
 constexpr float ReachSeconds = 0.9f;
 constexpr float SeatHeight = 45.f;
+constexpr float LyingHeight = 12.f; // pelvis above the ground when lying flat
 
 float Approach(float Value, float Target, float Seconds, float DeltaSeconds)
 {
@@ -58,9 +59,14 @@ void RotateCS(FCS& CS, FCompactPoseBoneIndex Bone, const FQuat& Q)
 	SetCS(CS, Bone, T);
 }
 
-/** Two-bone IK of A-B-C toward Target (component space), blended by moving the target from the current end. */
+/**
+ * Two-bone IK of A-B-C toward Target (component space), blended by moving the target from the current end.
+ * The end bone keeps its orientation, unless Through is given: then it turns with the lower bone (a hand that stays
+ * in line with its forearm). Through is a direction the turn passes by when the lower bone ends up pointing the
+ * opposite way (down to up), where the shortest turn alone is ambiguous.
+ */
 void SolveLimb(FCS& CS, FCompactPoseBoneIndex A, FCompactPoseBoneIndex B, FCompactPoseBoneIndex C,
-	const FVector& Target, const FVector& Pole, float Alpha)
+	const FVector& Target, const FVector& Pole, float Alpha, const FVector* Through = nullptr)
 {
 	if (Alpha <= KINDA_SMALL_NUMBER || A.GetInt() == INDEX_NONE || B.GetInt() == INDEX_NONE || C.GetInt() == INDEX_NONE)
 	{
@@ -69,10 +75,19 @@ void SolveLimb(FCS& CS, FCompactPoseBoneIndex A, FCompactPoseBoneIndex B, FCompa
 	FTransform TA = CS.GetComponentSpaceTransform(A);
 	FTransform TB = CS.GetComponentSpaceTransform(B);
 	FTransform TC = CS.GetComponentSpaceTransform(C);
-	const FQuat EndRotation = TC.GetRotation();
+	FQuat EndRotation = TC.GetRotation();
+	const FVector OldLower = (TC.GetLocation() - TB.GetLocation()).GetSafeNormal();
 	const FVector Effector = FMath::Lerp(TC.GetLocation(), Target, FMath::Clamp(Alpha, 0.f, 1.f));
 	AnimationCore::SolveTwoBoneIK(TA, TB, TC, Pole, Effector, false, 1.0, 1.0);
-	TC.SetRotation(EndRotation); // hand/foot keeps its orientation
+	if (Through)
+	{
+		const FVector NewLower = (TC.GetLocation() - TB.GetLocation()).GetSafeNormal();
+		const FQuat Turn = (OldLower | NewLower) < -0.3
+			? FQuat::FindBetweenNormals(*Through, NewLower) * FQuat::FindBetweenNormals(OldLower, *Through)
+			: FQuat::FindBetweenNormals(OldLower, NewLower);
+		EndRotation = (Turn * EndRotation).GetNormalized();
+	}
+	TC.SetRotation(EndRotation); // hand/foot keeps its orientation unless it follows the lower bone
 	SetCS(CS, A, TA);
 	SetCS(CS, B, TB);
 	SetCS(CS, C, TC);
@@ -146,6 +161,9 @@ void USWBodyAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	S.SitAlpha = Approach(S.SitAlpha, S.bSitting ? 1.f : 0.f, 0.6f, Dt);
 	S.TalkAlpha = Approach(S.TalkAlpha, S.bTalking ? 1.f : 0.f, 0.3f, Dt);
 	S.CarryAlpha = Approach(S.CarryAlpha, S.Carry > 0 ? 1.f : 0.f, 0.3f, Dt);
+	S.AimAlpha = Approach(S.AimAlpha, S.bAiming && !S.bFallen ? 1.f : 0.f, 0.35f, Dt);
+	S.HandsAlpha = Approach(S.HandsAlpha, S.bHandsUp && !S.bFallen ? 1.f : 0.f, 0.3f, Dt);
+	S.FallAlpha = Approach(S.FallAlpha, S.bFallen ? 1.f : 0.f, 0.85f, Dt);
 	S.Time += Dt;
 	Snapshot = S;
 }
@@ -279,7 +297,8 @@ bool FSWBodyAnimProxy::Evaluate(FPoseContext& Output)
 	//    feet at FeetZ) and converted, so they hold for any mesh scale / yaw.
 	const float ReachT = S.ReachTime >= 0.f ? FMath::Clamp(S.ReachTime / ReachSeconds, 0.f, 1.f) : 1.f;
 	const float Reach = S.ReachTime >= 0.f ? FMath::Sin(PI * ReachT) : 0.f;
-	if (S.SitAlpha <= 0.f && Reach <= 0.f && S.CarryAlpha <= 0.f && S.TalkAlpha <= 0.f)
+	if (S.SitAlpha <= 0.f && Reach <= 0.f && S.CarryAlpha <= 0.f && S.TalkAlpha <= 0.f
+		&& S.AimAlpha <= 0.f && S.HandsAlpha <= 0.f && S.FallAlpha <= 0.f && S.Grip <= 0.f)
 	{
 		return true;
 	}
@@ -359,14 +378,93 @@ bool FSWBodyAnimProxy::Evaluate(FPoseContext& Output)
 		}
 	}
 
+	// Fall: the whole body tips over about the feet until it lies on the ground, the knees giving way on the way
+	// down. It speeds up like a fall and stops dead. Everything hangs off the pelvis, so turning it turns the body.
+	const float Fall = S.FallAlpha * S.FallAlpha;
+	if (Fall > 0.f && Pelvis.GetInt() != INDEX_NONE)
+	{
+		const FVector DirCS = C2A.InverseTransformVectorNoScale(FRotator(0.0, S.FallYaw, 0.0).RotateVector(FVector::ForwardVector)).GetSafeNormal();
+		const FVector Axis = (UpCS ^ DirCS).GetSafeNormal();
+		const float TipSign = (FQuat(Axis, 0.1).RotateVector(UpCS) | DirCS) > 0.0 ? 1.f : -1.f;
+		const FQuat Tip(Axis, TipSign * HALF_PI * Fall);
+		const FVector Pivot = ToCS(FVector(0.0, 0.0, FeetZ));
+		const FVector Lift = (ToCS(FVector(0.0, 0.0, LyingHeight)) - ToCS(FVector::ZeroVector)) * Fall;
+		FTransform P = CS.GetComponentSpaceTransform(Pelvis);
+		const float Crumple = 1.f - 0.3f * FMath::Sin(PI * Fall);
+		P.SetLocation(Pivot + Tip.RotateVector((P.GetLocation() - Pivot) * Crumple) + Lift);
+		P.SetRotation((Tip * P.GetRotation()).GetNormalized());
+		SetCS(CS, Pelvis, P);
+		for (const FLimb* Leg : {&LegL, &LegR})
+		{
+			if (Leg->C.GetInt() == INDEX_NONE) { continue; }
+			const FVector Foot0 = Leg == &LegL ? FootL0 : FootR0;
+			const FVector Knee = CS.GetComponentSpaceTransform(Leg->B).GetLocation();
+			SolveLimb(CS, Leg->A, Leg->B, Leg->C, Pivot + Tip.RotateVector(Foot0 - Pivot) + Lift * 0.5f,
+				Knee + Tip.RotateVector(ForwardCS) * 60.f, 1.f);
+		}
+	}
+
 	// Arms. Each layer moves the hands from wherever the previous layer left them.
 	const float PelvisZ = Pelvis.GetInt() != INDEX_NONE ? ToActor(CS.GetComponentSpaceTransform(Pelvis).GetLocation()).Z : FeetZ + 95.f;
-	auto ArmTo = [&](const FLimb& Arm, const FVector& ActorTarget, float Side, float Alpha)
+	auto ArmTo = [&](const FLimb& Arm, const FVector& ActorTarget, float Side, float Alpha, bool bHandFollows = false)
 	{
 		if (Arm.A.GetInt() == INDEX_NONE) { return; }
 		const FVector Shoulder = ToActor(CS.GetComponentSpaceTransform(Arm.A).GetLocation());
 		const FVector Pole = Shoulder + FVector(-30.f, 35.f * Side, -45.f);
-		SolveLimb(CS, Arm.A, Arm.B, Arm.C, ToCS(ActorTarget), ToCS(Pole), Alpha);
+		SolveLimb(CS, Arm.A, Arm.B, Arm.C, ToCS(ActorTarget), ToCS(Pole), Alpha, bHandFollows ? &ForwardCS : nullptr);
+	};
+	// Hands are worked out from where their bones are (wrist, knuckles), not from the bones' own axes, which differ
+	// between skeletons: Along runs from the wrist to the middle knuckle, Palm points out of the palm.
+	auto Knuckle = [&Bones](FName HandName, const TCHAR* Finger, int32 Number)
+	{
+		return FindBone(Bones, FName(*FString::Printf(TEXT("%s_%02d%s"), Finger, Number, *HandName.ToString().Right(2))));
+	};
+	auto HandFrame = [&](const FLimb& Arm, FName HandName, FVector& Along, FVector& Palm)
+	{
+		const FCompactPoseBoneIndex Index = Knuckle(HandName, TEXT("index"), 1);
+		const FCompactPoseBoneIndex Middle = Knuckle(HandName, TEXT("middle"), 1);
+		const FCompactPoseBoneIndex Pinky = Knuckle(HandName, TEXT("pinky"), 1);
+		if (Arm.C.GetInt() == INDEX_NONE || Index.GetInt() == INDEX_NONE || Middle.GetInt() == INDEX_NONE || Pinky.GetInt() == INDEX_NONE)
+		{
+			return false;
+		}
+		Along = (CS.GetComponentSpaceTransform(Middle).GetLocation() - CS.GetComponentSpaceTransform(Arm.C).GetLocation()).GetSafeNormal();
+		const FVector Across = CS.GetComponentSpaceTransform(Index).GetLocation() - CS.GetComponentSpaceTransform(Pinky).GetLocation();
+		Palm = (Along ^ Across).GetSafeNormal() * (HandName == HandL ? -1.f : 1.f);
+		return !Along.IsNearlyZero() && !Palm.IsNearlyZero();
+	};
+	// Turns a hand at the wrist so it points along ToAlong with its palm facing ToPalm (component space).
+	auto PointHand = [&](const FLimb& Arm, FName HandName, const FVector& ToAlong, const FVector& ToPalm, float Alpha)
+	{
+		FVector Along, Palm;
+		if (Alpha > 0.f && HandFrame(Arm, HandName, Along, Palm))
+		{
+			const FQuat Now = FRotationMatrix::MakeFromXZ(Along, Palm).ToQuat();
+			const FQuat Want = FRotationMatrix::MakeFromXZ(ToAlong, ToPalm).ToQuat();
+			RotateCS(CS, Arm.C, FQuat::Slerp(FQuat::Identity, Want * Now.Inverse(), FMath::Clamp(Alpha, 0.f, 1.f)));
+		}
+	};
+	// Closes a hand's fingers by Amount (0..1). Every joint turns about the line across the knuckles, toward the
+	// palm; the first finger stays straighter, along the side of whatever is held.
+	auto CloseHand = [&](const FLimb& Arm, FName HandName, float Amount)
+	{
+		FVector Along, Palm;
+		if (Amount <= 0.f || !HandFrame(Arm, HandName, Along, Palm))
+		{
+			return;
+		}
+		const FVector Axis = (Along ^ Palm).GetSafeNormal();
+		const float Sign = (FQuat(Axis, 0.1).RotateVector(Along) | Palm) > 0.0 ? 1.f : -1.f;
+		static const TCHAR* const Fingers[] = {TEXT("index"), TEXT("middle"), TEXT("ring"), TEXT("pinky")};
+		static const float Degrees[] = {62.f, 80.f, 32.f};
+		for (int32 Finger = 0; Finger < 4; ++Finger)
+		{
+			for (int32 Number = 1; Number <= 3; ++Number)
+			{
+				const float Angle = FMath::DegreesToRadians(Degrees[Number - 1]) * Amount * (Finger == 0 ? 0.3f : 1.f);
+				RotateCS(CS, Knuckle(HandName, Fingers[Finger], Number), FQuat(Axis, Sign * Angle));
+			}
+		}
 	};
 	const float Free = 1.f - S.CarryAlpha;
 	if (S.SitAlpha > 0.f && LegL.B.GetInt() != INDEX_NONE)
@@ -404,6 +502,53 @@ bool FSWBodyAnimProxy::Evaluate(FPoseContext& Output)
 			ArmTo(ArmR, FVector(34.f, 16.f, PelvisZ + 22.f), 1.f, S.CarryAlpha); // forearm forward, cup at waist
 		}
 	}
+	if (S.HandsAlpha > 0.f)
+	{
+		// Hands up beside the head, elbows bent.
+		for (int32 Side = 0; Side < 2; ++Side)
+		{
+			const FLimb& Arm = Side == 0 ? ArmR : ArmL;
+			if (Arm.A.GetInt() == INDEX_NONE) { continue; }
+			const float Sign = Side == 0 ? 1.f : -1.f;
+			const FVector Shoulder = ToActor(CS.GetComponentSpaceTransform(Arm.A).GetLocation());
+			ArmTo(Arm, Shoulder + FVector(14.f, 20.f * Sign, 32.f), Sign, S.HandsAlpha, true);
+		}
+	}
+	if (S.AimAlpha > 0.f && ArmR.A.GetInt() != INDEX_NONE)
+	{
+		// The right hand comes up to just under the line from the eye to the target, the way a person sights along
+		// what they hold, as far out as the arm goes with the elbow a little bent. The wrist turns the hand onto the
+		// target, thumb up, so what it holds points there too (the item lies in the hand: SeatHeldItem). A use of the
+		// item kicks the hand up and back. If asked for (bBothHands), the left hand comes up beside the right and closes
+		// over it.
+		const FVector Shoulder = ToActor(CS.GetComponentSpaceTransform(ArmR.A).GetLocation());
+		const FVector Elbow = ToActor(CS.GetComponentSpaceTransform(ArmR.B).GetLocation());
+		const FVector Wrist = ToActor(CS.GetComponentSpaceTransform(ArmR.C).GetLocation());
+		const float Length = float((Elbow - Shoulder).Size() + (Wrist - Elbow).Size());
+		const FVector Eye = Head.GetInt() != INDEX_NONE
+			? ToActor(CS.GetComponentSpaceTransform(Head).GetLocation()) + FVector(8.f, 0.f, 6.f)
+			: Shoulder + FVector(0.f, -18.f, 18.f);
+		const FVector From = Eye + FVector(0.f, 5.f, -14.f); // the wrist's line: the item's top ends up a hand below the eye
+		FVector Dir = (S.AimTarget - From).GetSafeNormal();
+		if (Dir.IsNearlyZero()) { Dir = FVector::ForwardVector; }
+		const float Kick = S.Kick();
+		const float Far = Length * (0.93f - 0.1f * Kick);
+		const FVector Off = From - Shoulder;
+		const float Along = float(Off | Dir);
+		const float Out = -Along + FMath::Sqrt(FMath::Max(0.f, Along * Along - float(Off.SizeSquared()) + Far * Far));
+		const FVector Hand = From + Dir * Out + FVector(0.f, 0.f, 10.f * Kick);
+		const FVector Side = (FVector::UpVector ^ Dir).GetSafeNormal(); // to the right of the line of aim
+		const FVector PointCS = C2A.InverseTransformVectorNoScale((Dir + FVector(0.f, 0.f, 0.3f * Kick)).GetSafeNormal()).GetSafeNormal();
+		const FVector SideCS = C2A.InverseTransformVectorNoScale(Side).GetSafeNormal();
+		ArmTo(ArmR, Hand, 1.f, S.AimAlpha);
+		PointHand(ArmR, HandR, PointCS, -SideCS, S.AimAlpha);
+		if (S.bBothHands)
+		{
+			ArmTo(ArmL, Hand - Side * 6.5f - FVector(0.f, 0.f, 1.5f), -1.f, S.AimAlpha);
+			PointHand(ArmL, HandL, PointCS, SideCS, S.AimAlpha);
+			CloseHand(ArmL, HandL, S.AimAlpha);
+		}
+	}
 	if (Reach > 0.f)
 	{
 		const FVector Item = S.ReachTarget + FVector(0.f, 0.f, 6.f);
@@ -417,6 +562,8 @@ bool FSWBodyAnimProxy::Evaluate(FPoseContext& Output)
 			ArmTo(ArmR, Item, 1.f, Reach);
 		}
 	}
+
+	CloseHand(ArmR, HandR, S.Grip); // round whatever the right hand holds
 
 	FCS::ConvertComponentPosesToLocalPoses(MoveTemp(CS), Output.Pose);
 	return true;

@@ -3,6 +3,7 @@
 #include "SimCVModule.h"
 #include "SWCommon.h"
 #include "SWHumanoid.h"
+#include "SWHeldItem.h"
 #include "SWBodies.h"
 #include "SWPedestrian.h"
 #include "SWBodyTiers.h"
@@ -274,6 +275,81 @@ void RegisterBodyRoutes(FSimCVCommandRouter& Router)
 	}, TEXT("Bodies: {actor: {body, tier, requested, px, fading}} for capture sidecars"));
 }
 
+void StageFields(ASWCharacterBase* Person, const TSharedRef<FJsonObject>& Json)
+{
+	const FSWBodyAnimState& S = Person->GetBodyAnimState();
+	const ASWHeldItem* Item = Person->GetHeldItem();
+	Json->SetStringField(TEXT("held"), Item ? Item->GetKind() : FString(TEXT("none")));
+	Json->SetStringField(TEXT("item"), Item ? Item->GetName() : FString());
+	Json->SetNumberField(TEXT("uses"), Item ? Item->GetFlashCount() : 0);
+	Json->SetBoolField(TEXT("flashing"), Item && Item->IsFlashing());
+	Json->SetBoolField(TEXT("aiming"), S.bAiming);
+	Json->SetStringField(TEXT("target"), Person->GetAimTarget() ? Person->GetAimTarget()->GetName() : FString());
+	Json->SetNumberField(TEXT("aim_alpha"), S.AimAlpha);
+	Json->SetBoolField(TEXT("both_hands"), S.bBothHands);
+	Json->SetBoolField(TEXT("hands_up"), S.bHandsUp);
+	Json->SetNumberField(TEXT("hands_alpha"), S.HandsAlpha);
+	Json->SetBoolField(TEXT("fallen"), S.bFallen);
+	Json->SetNumberField(TEXT("fall_alpha"), S.FallAlpha);
+	Json->SetNumberField(TEXT("fall_yaw"), S.FallYaw);
+	Json->SetArrayField(TEXT("hand"), JsonVector(Person->GetHandWorldLocation(false)));
+	Json->SetArrayField(TEXT("left_hand"), JsonVector(Person->GetHandWorldLocation(true)));
+	Json->SetArrayField(TEXT("head"), JsonVector(Person->GetEyeWorldLocation()));
+	if (Item)
+	{
+		Json->SetArrayField(TEXT("item_location"), JsonVector(Item->GetActorLocation()));
+		Json->SetArrayField(TEXT("item_forward"), JsonVector(Item->GetActorForwardVector()));
+		Json->SetArrayField(TEXT("muzzle"), JsonVector(Item->GetMuzzleWorldLocation()));
+	}
+}
+
+/**
+ * Staged scenes (docs/STAGE.md): what a scripted person can do beyond walking and talking. Every route works on
+ * agents and residents alike and replies with the person's stage state.
+ */
+void RegisterStageRoutes(FSimCVCommandRouter& Router)
+{
+	auto StageRoute = [&Router](const TCHAR* Template, const TCHAR* Help, TFunction<bool(ASWCharacterBase*, const FSimCVArgs&, FString&)> Call)
+	{
+		Router.Register(Template, [Call = MoveTemp(Call)](const FSimCVArgs& Args)
+		{
+			FString Error;
+			ASWCharacterBase* Person = FindPerson(Args[0], Error);
+			if (!Person)
+			{
+				return FSimCVReply::Error(Error);
+			}
+			const bool bOk = Call(Person, Args, Error);
+			if (!bOk && !Error.IsEmpty())
+			{
+				return FSimCVReply::Error(Error);
+			}
+			const TSharedRef<FJsonObject> Json = MakeShared<FJsonObject>();
+			Json->SetBoolField(TEXT("ok"), bOk);
+			StageFields(Person, Json);
+			return FSimCVReply::Ok(JsonString(Json));
+		}, Help);
+	};
+	auto Truthy = [](const FString& Text) { return Text == TEXT("1") || Text.Equals(TEXT("true"), ESearchCase::IgnoreCase); };
+
+	StageRoute(TEXT("vbp [str] Hold [str]"), TEXT("Stage: put a pistol or a phone in the right hand (none takes it away)"),
+		[](ASWCharacterBase* Person, const FSimCVArgs& Args, FString& Error) { return Person->Hold(Args[1], Error); });
+	StageRoute(TEXT("vbp [str] AimAt [str]"), TEXT("Stage: raise the right hand at an actor and keep facing it (none lowers it)"),
+		[](ASWCharacterBase* Person, const FSimCVArgs& Args, FString& Error) { return Person->AimAt(Args[1], Error); });
+	StageRoute(TEXT("vbp [str] BothHands [str]"), TEXT("Stage: when aiming, the left hand joins the right (1) or stays down (0, the default)"),
+		[Truthy](ASWCharacterBase* Person, const FSimCVArgs& Args, FString&) { Person->SetBothHands(Truthy(Args[1])); return true; }),
+	StageRoute(TEXT("vbp [str] UseHeld"), TEXT("Stage: use the held item once (a shot, or the phone's camera light); ok false with an empty hand"),
+		[](ASWCharacterBase* Person, const FSimCVArgs&, FString&) { return Person->UseHeld(); });
+	StageRoute(TEXT("vbp [str] HandsUp [str]"), TEXT("Stage: hands up beside the head (1) or back down (0)"),
+		[Truthy](ASWCharacterBase* Person, const FSimCVArgs& Args, FString&) { Person->SetHandsUp(Truthy(Args[1])); return true; });
+	StageRoute(TEXT("vbp [str] Fall [str]"), TEXT("Stage: go down toward <yaw> degrees from its own facing (180 = onto its back) and stay down"),
+		[](ASWCharacterBase* Person, const FSimCVArgs& Args, FString&) { Person->Fall(FCString::Atof(*Args[1])); return true; });
+	StageRoute(TEXT("vbp [str] GetUp"), TEXT("Stage: stand up again after Fall"),
+		[](ASWCharacterBase* Person, const FSimCVArgs&, FString&) { Person->GetUp(); return true; });
+	StageRoute(TEXT("vbp [str] GetStage"), TEXT("Stage: {held, item, uses, flashing, aiming, target, hands_up, fallen, alphas, hand, head, muzzle}"),
+		[](ASWCharacterBase*, const FSimCVArgs&, FString&) { return true; });
+}
+
 void RegisterJsonRoutes(FSimCVCommandRouter& Router)
 {
 	using FFields = TArray<TPair<FString, FString>>;
@@ -341,6 +417,7 @@ public:
 		// Loads SimCV first if needed; its built-in routes are registered in its StartupModule.
 		RegisterJsonRoutes(FSimCVModule::Get().GetRouter());
 		RegisterBodyRoutes(FSimCVModule::Get().GetRouter());
+		RegisterStageRoutes(FSimCVModule::Get().GetRouter());
 	}
 };
 

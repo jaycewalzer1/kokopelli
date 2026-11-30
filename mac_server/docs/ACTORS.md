@@ -25,8 +25,10 @@ SPEC section numbers refer to `docs/SPEC.md`.
 | `ASWUEManager` | `UE_Manager` | `GetInformation`, `UpdateObjects`, `VSetState`, `PSetState`, SPEC 6.6. |
 | `ASWWeatherManager` | `BP_WeatherManager` | Sun / fog / atmosphere setters and getters, SPEC 6.7. |
 | `ASWMug`, `ASWInteractableBox` | `BP_Mug`, `BP_Interactable_Box` | Pickups (light / heavy). |
+| `ASWHeldItem` | (none: spawned by `vbp <person> Hold`) | A pistol or a phone in a person's right hand, its own actor `<person>_Held` with its own mask colour. Staged scenes only, see `docs/STAGE.md`. |
 
-Shared code: `ASWCharacterBase` (walking, turning, paths, `EnableController`, `Rotate_Angle`),
+Shared code: `ASWCharacterBase` (walking, turning, paths, `EnableController`, `Rotate_Angle`, and the stage verbs
+`Hold`, `AimAt`, `UseHeld`, `HandsUp`, `Fall`, `GetUp`, `GetStage` of `docs/STAGE.md`),
 `Private/SWCommon.*` (shapes, colours, lookup, JSON), `Private/SWEnvironment.*` (floor, sky),
 `Private/SimWorldModule.cpp` (exact-key JSON routes), `USWSettings` (optional mannequin).
 

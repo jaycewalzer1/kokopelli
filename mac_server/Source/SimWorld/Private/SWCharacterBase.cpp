@@ -9,6 +9,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/Controller.h"
 #include "SWCommon.h"
+#include "SWHeldItem.h"
 #include "SWSettings.h"
 #include "SWBodyTiers.h"
 #include "Engine/StreamableManager.h"
@@ -94,7 +95,191 @@ void ASWCharacterBase::EndPlay(const EEndPlayReason::Type Reason)
 	}
 	NearHandle.Reset();
 	ShownHandle.Reset();
+	if (HeldItem)
+	{
+		HeldItem->Rename(nullptr, nullptr, REN_DontCreateRedirectors | REN_NonTransactional); // see Hold
+		HeldItem->Destroy();
+		HeldItem = nullptr;
+	}
 	Super::EndPlay(Reason);
+}
+
+// --- Staged scenes (docs/STAGE.md) ----------------------------------------------------------------
+
+bool ASWCharacterBase::Hold(const FString& Kind, FString& OutError)
+{
+	const bool bNone = Kind.Equals(TEXT("none"), ESearchCase::IgnoreCase);
+	if (!bNone && !ASWHeldItem::IsKnownKind(Kind))
+	{
+		OutError = FString::Printf(TEXT("unknown item '%s' (pistol, phone or none)"), *Kind);
+		return false;
+	}
+	if (HeldItem)
+	{
+		// A destroyed actor keeps its name until it is collected, and the next item must be called <person>_Held too
+		// (the mask colour and the label are found by that name), so the old one gives the name up first.
+		HeldItem->Rename(nullptr, nullptr, REN_DontCreateRedirectors | REN_NonTransactional);
+		HeldItem->Destroy();
+		HeldItem = nullptr;
+	}
+	const bool bPistol = Kind.Equals(TEXT("pistol"), ESearchCase::IgnoreCase);
+	BodyAnim.Grip = bNone ? 0.f : bPistol ? 1.f : 0.55f; // a pistol's grip fills the fist; a phone lies in bent fingers
+	if (bNone)
+	{
+		return true;
+	}
+	FActorSpawnParameters Params;
+	Params.Name = FName(*FString::Printf(TEXT("%s_Held"), *GetName()));
+	Params.NameMode = FActorSpawnParameters::ESpawnActorNameMode::Requested; // a just-destroyed one may still hold the name
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	Params.Owner = this;
+	HeldItem = GetWorld()->SpawnActor<ASWHeldItem>(ASWHeldItem::StaticClass(), GetActorTransform(), Params);
+	if (!HeldItem)
+	{
+		OutError = TEXT("the item could not be spawned");
+		return false;
+	}
+	HeldItem->Build(Kind);
+	if (HasBodyMesh())
+	{
+		HeldItem->AttachToComponent(GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, BodyAnim.HandBone);
+		SeatHeldItem();
+	}
+	else
+	{
+		// Placeholder body: beside the cylinder at waist height.
+		HeldItem->AttachToComponent(GetCapsuleComponent(), FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+		HeldItem->SetActorRelativeLocation(FVector(40.0, 25.0, 0.0));
+	}
+	return true;
+}
+
+void ASWCharacterBase::SeatHeldItem()
+{
+	if (!HeldItem || !HasBodyMesh())
+	{
+		return;
+	}
+	// The item rides the hand bone, so it moves with this frame's pose. Its place in the hand is worked out from
+	// where the bones are, not from the bone's own axes, which differ between skeletons. It lies in the hand:
+	// forward is the way the hand points (wrist to middle knuckle), its top is the thumb's side, and it sits off the
+	// bones toward the palm, where the fingers close round it. So it turns with the hand: top up when the hand is
+	// raised thumb-up to aim, top forward when the arm hangs. A body without finger bones gets it along the forearm.
+	const USkeletalMeshComponent* Mesh = GetMesh();
+	const FName Hand = BodyAnim.HandBone;
+	const FVector HandAt = Mesh->GetSocketLocation(Hand);
+	static const FName Index(TEXT("index_01_r"));
+	static const FName Middle(TEXT("middle_01_r"));
+	static const FName Pinky(TEXT("pinky_01_r"));
+	if (Mesh->DoesSocketExist(Index) && Mesh->DoesSocketExist(Middle) && Mesh->DoesSocketExist(Pinky))
+	{
+		const FVector Knuckle = Mesh->GetSocketLocation(Middle);
+		const FVector Forward = (Knuckle - HandAt).GetSafeNormal();
+		const FVector Palm = (Forward ^ (Mesh->GetSocketLocation(Index) - Mesh->GetSocketLocation(Pinky))).GetSafeNormal();
+		if (!Forward.IsNearlyZero() && !Palm.IsNearlyZero())
+		{
+			HeldItem->SetActorLocationAndRotation(FMath::Lerp(HandAt, Knuckle, 0.6) + Palm * HeldItem->GetPalmDepth(),
+				FRotationMatrix::MakeFromXZ(Forward, Palm ^ Forward).Rotator());
+			return;
+		}
+	}
+	const FName Lower = Mesh->GetParentBone(Hand);
+	FVector Forward = Lower.IsNone() ? GetActorForwardVector() : (HandAt - Mesh->GetSocketLocation(Lower)).GetSafeNormal();
+	if (Forward.IsNearlyZero())
+	{
+		Forward = GetActorForwardVector();
+	}
+	const FVector Hint = GetActorForwardVector() + FVector::UpVector;
+	const FVector Top = (Hint - (Hint | Forward) * Forward).GetSafeNormal();
+	HeldItem->SetActorLocationAndRotation(HandAt + Forward * 5.0, FRotationMatrix::MakeFromXZ(Forward, Top).Rotator());
+}
+
+bool ASWCharacterBase::AimAt(const FString& Target, FString& OutError)
+{
+	if (Target.Equals(TEXT("none"), ESearchCase::IgnoreCase))
+	{
+		AimTargetActor.Reset();
+		BodyAnim.bAiming = false;
+		return true;
+	}
+	AActor* Actor = SW::FindActorByName(GetWorld(), Target);
+	if (!Actor || Actor == this)
+	{
+		OutError = FString::Printf(TEXT("Can not aim at '%s'"), *Target);
+		return false;
+	}
+	AimTargetActor = Actor;
+	BodyAnim.bAiming = true;
+	return true;
+}
+
+bool ASWCharacterBase::UseHeld()
+{
+	if (!HeldItem)
+	{
+		return false;
+	}
+	const bool bPistol = HeldItem->GetKind() == TEXT("pistol");
+	HeldItem->Flash(bPistol ? 0.08f : 0.12f);
+	BodyAnim.UseTime = 0.f;
+	BodyAnim.Recoil = bPistol ? 1.f : 0.f;
+	return true;
+}
+
+void ASWCharacterBase::Fall(float YawDegrees)
+{
+	StopMotion();
+	bRotating = false;
+	AimTargetActor.Reset();
+	BodyAnim.bAiming = false;
+	BodyAnim.bHandsUp = false;
+	BodyAnim.FallYaw = YawDegrees;
+	BodyAnim.bFallen = true;
+}
+
+FVector ASWCharacterBase::GetAimPoint() const
+{
+	const FVector Chest = GetActorLocation() + FVector(0.0, 0.0, 35.0);
+	const float Down = BodyAnim.FallAlpha * BodyAnim.FallAlpha;
+	if (Down <= 0.f)
+	{
+		return Chest;
+	}
+	const FVector Toward = FRotator(0.0, GetActorRotation().Yaw + BodyAnim.FallYaw, 0.0).Vector();
+	return FMath::Lerp(Chest, GetActorLocation() + Toward * 70.0 + FVector(0.0, 0.0, -75.0), Down);
+}
+
+void ASWCharacterBase::UpdateStage(float DeltaSeconds)
+{
+	if (BodyAnim.UseTime >= 0.f)
+	{
+		BodyAnim.UseTime += DeltaSeconds;
+		if (BodyAnim.UseTime > 0.5f)
+		{
+			BodyAnim.UseTime = -1.f;
+		}
+	}
+	if (BodyAnim.bAiming)
+	{
+		const AActor* Target = AimTargetActor.Get();
+		if (!Target)
+		{
+			BodyAnim.bAiming = false; // whoever it was aiming at is gone
+		}
+		else
+		{
+			const ASWCharacterBase* Person = Cast<ASWCharacterBase>(Target);
+			const FVector Point = Person ? Person->GetAimPoint() : Target->GetActorLocation();
+			const FVector To = Point - GetActorLocation();
+			if (!bRotating && !BodyAnim.bFallen && To.SizeSquared2D() > 1.0)
+			{
+				const float TargetYaw = static_cast<float>(FMath::RadiansToDegrees(FMath::Atan2(To.Y, To.X)));
+				SetActorRotation(FRotator(0.0, FMath::FixedTurn(static_cast<float>(GetActorRotation().Yaw), TargetYaw, AimTurnRate * DeltaSeconds), 0.0));
+			}
+			BodyAnim.AimTarget = GetActorTransform().InverseTransformPosition(Point);
+		}
+	}
+	SeatHeldItem();
 }
 
 void ASWCharacterBase::SetSpeaking(float Seconds)
@@ -965,6 +1150,7 @@ void ASWCharacterBase::Tick(float DeltaSeconds)
 	}
 	UpdateTier(DeltaSeconds);
 	UpdateFade(DeltaSeconds);
+	UpdateStage(DeltaSeconds);
 
 	if (bRotating)
 	{
@@ -974,7 +1160,7 @@ void ASWCharacterBase::Tick(float DeltaSeconds)
 		bRotating = Alpha < 1.0;
 	}
 
-	if (Motion == EMotion::Idle || !CanMove())
+	if (Motion == EMotion::Idle || !CanMove() || BodyAnim.bFallen)
 	{
 		return;
 	}

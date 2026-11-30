@@ -52,6 +52,13 @@
      "binding": "/Game/Characters/Bodies/mara/High/mara_high/Grooms/Eyelashes_L_SlightCurl_Binding.Eyelashes_L_SlightCurl_Binding",
      "geometry": "strands"
     }
+   ],
+   "outfit": [
+    {
+     "slot": "outfit",
+     "mesh": "/Game/Characters/Bodies/mara/High/mara_high/Clothing/MHC_mara_Outfits.MHC_mara_Outfits",
+     "attach": "body"
+    }
    ]
   },
   "mara_low": {
@@ -74,6 +81,13 @@
      "attach": "face",
      "binding": "/Game/Characters/Bodies/mara/Low/mara_low/Grooms/Hair_L_Straight_Binding.Hair_L_Straight_Binding",
      "geometry": "cards"
+    }
+   ],
+   "outfit": [
+    {
+     "slot": "outfit",
+     "mesh": "/Game/Characters/Bodies/mara/Low/mara_low/Clothing/MHC_mara_Outfits.MHC_mara_Outfits",
+     "attach": "body"
     }
    ]
   },
@@ -113,6 +127,13 @@
      "binding": "/Game/Characters/Bodies/iris/High/iris_high/Grooms/Eyelashes_L_Curl_Binding.Eyelashes_L_Curl_Binding",
      "geometry": "strands"
     }
+   ],
+   "outfit": [
+    {
+     "slot": "outfit",
+     "mesh": "/Game/Characters/Bodies/iris/High/iris_high/Clothing/MHC_iris_Outfits.MHC_iris_Outfits",
+     "attach": "body"
+    }
    ]
   },
   "iris_low": {
@@ -135,6 +156,13 @@
      "attach": "face",
      "binding": "/Game/Characters/Bodies/iris/Low/iris_low/Grooms/Hair_S_CurlyFade_Binding.Hair_S_CurlyFade_Binding",
      "geometry": "cards"
+    }
+   ],
+   "outfit": [
+    {
+     "slot": "outfit",
+     "mesh": "/Game/Characters/Bodies/iris/Low/iris_low/Clothing/MHC_iris_Outfits.MHC_iris_Outfits",
+     "attach": "body"
     }
    ]
   },
@@ -174,6 +202,13 @@
      "binding": "/Game/Characters/Bodies/ana/High/ana_high/Grooms/Eyelashes_L_ThickCurl_Binding.Eyelashes_L_ThickCurl_Binding",
      "geometry": "strands"
     }
+   ],
+   "outfit": [
+    {
+     "slot": "outfit",
+     "mesh": "/Game/Characters/Bodies/ana/High/ana_high/Clothing/MHC_ana_Outfits.MHC_ana_Outfits",
+     "attach": "body"
+    }
    ]
   },
   "ana_low": {
@@ -196,6 +231,13 @@
      "attach": "face",
      "binding": "/Game/Characters/Bodies/ana/Low/ana_low/Grooms/Hair_S_LowPonytail_Binding.Hair_S_LowPonytail_Binding",
      "geometry": "cards"
+    }
+   ],
+   "outfit": [
+    {
+     "slot": "outfit",
+     "mesh": "/Game/Characters/Bodies/ana/Low/ana_low/Clothing/MHC_ana_Outfits.MHC_ana_Outfits",
+     "attach": "body"
     }
    ]
   },
@@ -242,6 +284,13 @@
      "binding": "/Game/Characters/Bodies/tomas/High/tomas_high/Grooms/Beard_S_Full_Binding.Beard_S_Full_Binding",
      "geometry": "strands"
     }
+   ],
+   "outfit": [
+    {
+     "slot": "outfit",
+     "mesh": "/Game/Characters/Bodies/tomas/High/tomas_high/Clothing/MHC_tomas_Outfits.MHC_tomas_Outfits",
+     "attach": "body"
+    }
    ]
   },
   "tomas_low": {
@@ -264,6 +313,13 @@
      "attach": "face",
      "binding": "/Game/Characters/Bodies/tomas/Low/tomas_low/Grooms/Beard_S_Full_Binding.Beard_S_Full_Binding",
      "geometry": "cards"
+    }
+   ],
+   "outfit": [
+    {
+     "slot": "outfit",
+     "mesh": "/Game/Characters/Bodies/tomas/Low/tomas_low/Clothing/MHC_tomas_Outfits.MHC_tomas_Outfits",
+     "attach": "body"
     }
    ]
   },
@@ -310,6 +366,13 @@
      "binding": "/Game/Characters/Bodies/wen/High/wen_high/Grooms/Mustache_L_Full_Binding.Mustache_L_Full_Binding",
      "geometry": "strands"
     }
+   ],
+   "outfit": [
+    {
+     "slot": "outfit",
+     "mesh": "/Game/Characters/Bodies/wen/High/wen_high/Clothing/MHC_wen_Outfits.MHC_wen_Outfits",
+     "attach": "body"
+    }
    ]
   },
   "wen_low": {
@@ -339,6 +402,13 @@
      "attach": "face",
      "binding": "/Game/Characters/Bodies/wen/Low/wen_low/Grooms/Mustache_L_Full_Binding.Mustache_L_Full_Binding",
      "geometry": "cards"
+    }
+   ],
+   "outfit": [
+    {
+     "slot": "outfit",
+     "mesh": "/Game/Characters/Bodies/wen/Low/wen_low/Clothing/MHC_wen_Outfits.MHC_wen_Outfits",
+     "attach": "body"
     }
    ]
   },
@@ -378,6 +448,13 @@
      "binding": "/Game/Characters/Bodies/priya/High/priya_high/Grooms/Eyelashes_L_SlightCurl_Binding.Eyelashes_L_SlightCurl_Binding",
      "geometry": "strands"
     }
+   ],
+   "outfit": [
+    {
+     "slot": "outfit",
+     "mesh": "/Game/Characters/Bodies/priya/High/priya_high/Clothing/MHC_priya_Outfits.MHC_priya_Outfits",
+     "attach": "body"
+    }
    ]
   },
   "priya_low": {
@@ -400,6 +477,13 @@
      "attach": "face",
      "binding": "/Game/Characters/Bodies/priya/Low/priya_low/Grooms/Hair_S_UpdoBuns_Binding.Hair_S_UpdoBuns_Binding",
      "geometry": "cards"
+    }
+   ],
+   "outfit": [
+    {
+     "slot": "outfit",
+     "mesh": "/Game/Characters/Bodies/priya/Low/priya_low/Clothing/MHC_priya_Outfits.MHC_priya_Outfits",
+     "attach": "body"
     }
    ]
   },
@@ -439,6 +523,13 @@
      "binding": "/Game/Characters/Bodies/kai/High/kai_high/Grooms/Eyelashes_S_Thin_Binding.Eyelashes_S_Thin_Binding",
      "geometry": "strands"
     }
+   ],
+   "outfit": [
+    {
+     "slot": "outfit",
+     "mesh": "/Game/Characters/Bodies/kai/High/kai_high/Clothing/MHC_kai_Outfits.MHC_kai_Outfits",
+     "attach": "body"
+    }
    ]
   },
   "kai_low": {
@@ -461,6 +552,13 @@
      "attach": "face",
      "binding": "/Game/Characters/Bodies/kai/Low/kai_low/Grooms/Hair_S_Messy_Binding.Hair_S_Messy_Binding",
      "geometry": "cards"
+    }
+   ],
+   "outfit": [
+    {
+     "slot": "outfit",
+     "mesh": "/Game/Characters/Bodies/kai/Low/kai_low/Clothing/MHC_kai_Outfits.MHC_kai_Outfits",
+     "attach": "body"
     }
    ]
   },
