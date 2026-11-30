@@ -13,6 +13,10 @@ Bodies.json parts the server attaches (SWCharacterBase::BuildParts):
   - the person's height_cm follows the report when make_bodies set it from a slider floor ("min", kai)
 Only the grooms/outfit/height_cm keys of the people in the report change; everything else in Bodies.json is kept.
 Writes out/bodies/write_parts.json (what changed, and notes).
+
+Run it after migrate_bodies.sh: it refuses to write a part whose asset file isn't in the server's Content folder
+(--content). The server skips a part it can't load, and the assembly has already cut the body away under an outfit,
+so a missing outfit shows as a floating bust, arms and shins (2026-11-08, when the copy step left the outfit behind).
 """
 import argparse
 import json
@@ -22,6 +26,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 REPORT = ROOT / "out" / "bodies" / "make" / "make_report_all.json"
 BODIES = ROOT / "mac_server" / "Config" / "Bodies.json"
+CONTENT = ROOT / "mac_server" / "Content"
 SLOT_WORDS = [("eyebrow", "eyebrows"), ("eyelash", "eyelashes"), ("mustache", "mustache"), ("moustache", "mustache"),
               ("beard", "beard"), ("peachfuzz", "peachfuzz"), ("fuzz", "peachfuzz"), ("hair", "hair")]
 GROOM_ORDER = ["hair", "eyebrows", "eyelashes", "beard", "mustache", "peachfuzz"]
@@ -123,17 +128,41 @@ def update(report, bodies, people=None):
     return changed, notes
 
 
+def missing_on_disk(bodies, body_ids, content):
+    """The parts of these bodies whose asset file isn't under the server's Content folder ('/Game/a/B.B' is a/B.uasset)."""
+    missing = []
+    for bid in body_ids:
+        b = bodies["bodies"].get(bid) or {}
+        outfit = b.get("outfit") or []
+        for part in (b.get("grooms") or []) + (outfit if isinstance(outfit, list) else [outfit]):
+            part = part if isinstance(part, dict) else {"slot": "outfit", "mesh": part}
+            for key in ("groom", "binding", "mesh"):
+                path = part.get(key)
+                if path and path.startswith("/Game/") and not (Path(content) / f"{path[len('/Game/'):].split('.')[0]}.uasset").is_file():
+                    missing.append(f"{bid} {part.get('slot')} {key}: {path}")
+    return missing
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--report", default=str(REPORT))
     ap.add_argument("--bodies", default=str(BODIES))
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--out", default=str(ROOT / "out" / "bodies" / "write_parts.json"))
+    ap.add_argument("--content", default=str(CONTENT), help="the server's Content folder; '' skips the check that every part is in it")
     a = ap.parse_args(argv)
     report = json.loads(Path(a.report).read_text())
     bodies = json.loads(Path(a.bodies).read_text())
     changed, notes = update(report, bodies)
     summary = {"report": a.report, "bodies": a.bodies, "dry_run": a.dry_run, "changed": changed, "notes": notes}
+    if a.content:
+        ids = [bid for pid, rep in report.get("bodies", {}).items() for tier, bid in (("high", pid), ("low", f"{pid}_low")) if tier in rep]
+        summary["missing"] = missing_on_disk(bodies, ids, a.content)
+        if summary["missing"]:
+            print(json.dumps(summary, indent=1))
+            print(f"error: {len(summary['missing'])} part(s) are not in {a.content}; nothing written. Run "
+                  "tools/bodies/migrate_bodies.sh first, and check its copy rules if they are still missing.", file=sys.stderr)
+            return 1
     if not a.dry_run:
         Path(a.bodies).write_text(json.dumps(bodies, indent=1) + "\n")
         Path(a.out).parent.mkdir(parents=True, exist_ok=True)

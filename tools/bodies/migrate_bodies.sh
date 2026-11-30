@@ -22,7 +22,10 @@ if pgrep -f "UnrealEditor.*$K/mac_server/SimWorld.uproject" >/dev/null; then
   exit 1
 fi
 mkdir -p "$DST"
-rsync -a --delete --exclude 'MHC_*.uasset' --exclude 'BP_*.uasset' --exclude '/Render/' "$SRC/" "$DST/"
+# '/*/MHC_*.uasset' is anchored to the person's own folder: an unanchored 'MHC_*.uasset' also matched the outfit mesh
+# the assembly writes as <id>/<tier>/<id>_<tier>/Clothing/MHC_<id>_Outfits.uasset, so clothes never reached the server
+# and the body, cut away under them, showed as a floating bust, arms and shins (2026-11-08).
+rsync -a --delete --exclude '/*/MHC_*.uasset' --exclude 'BP_*.uasset' --exclude '/Render/' "$SRC/" "$DST/"
 "$K/.venv/bin/python" - "$SRC" "$DST" "$OPT" <<'PY'
 import json, os, sys, time, pathlib
 src, dst, opt = map(pathlib.Path, sys.argv[1:])

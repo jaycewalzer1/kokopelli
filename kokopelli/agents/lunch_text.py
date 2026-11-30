@@ -44,8 +44,9 @@ WM_PROMPT = ("First-person view of someone walking through a sunny solarpunk vil
 # --view-prompts (P5, off by default): one world-model prompt per view, for the varied city around Fern Court
 # (data/city/world.json: fern_kettle and fern_rise are three-storey coconut_shophouse buildings in sage, cream, brass and
 # coral; Kettle Square has cafe tables under a sail; fern_hall is a bamboo hall), with every person described by the
-# same words in every view (LOOKS, from tools/bodies/looks.json plus the clothes the personas mention). The bodies are
-# still drawn in grey underwear (no outfits in Bodies.json), so the clothes here are the prompt-side way to dress them.
+# same words in every view (LOOKS, from tools/bodies/looks.json plus the clothes the personas mention). The packaged
+# server on 9001 still draws the bodies in grey underwear (its build predates the 2026-11-13 outfits), so the clothes
+# here are the prompt-side way to dress them.
 LOOKS = {
     "mara": ("a woman of about thirty with fair, lightly freckled skin and long, loosely wavy dark-brown hair, wearing a "
              "rust-red linen shirt with rolled sleeves and loose cream trousers"),

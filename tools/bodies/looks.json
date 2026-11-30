@@ -1,5 +1,5 @@
 {
- "_doc": "Planned look of every city person (wave 2b), applied by tools/bodies/metahuman/make_bodies.py once MetaHuman Creator Core Data is installed. Wardrobe ids are not knowable before Core Data exists: each slot lists exact wardrobe item names to try first ('items', WI_* asset names under /MetaHumanCharacter/Optional/...), then 'keywords' (all must appear in the item name, case-insensitive; best partial match otherwise). Hair colour uses the groom pipeline's parameters: melanin 0 (blond) .. 1 (black), redness 0..1, whiteness 0..1 (grey/white), lightness 0..1. Skin: u ~ melanin (0 light .. 1 dark), v ~ undertone (0 cool/pink .. 1 warm/yellow), on MetaHuman Creator's skin-tone picker. face_texture_index picks the synthesized skin detail set (pores, wrinkles); its ordering by age is unknown until Core Data exists, so it is a starting value to tune after the first render. Outfit 'colors' are matched against the outfit's instance parameters by name (e.g. PrimaryColorShirt). Low (far) bodies get the same choices; the assembly turns hair into cards/helmets and the server never shows strands on Low. Setting: a solarpunk village, everyday practical clothes (linen, knit, canvas, aprons, work trousers), muted natural dyes.",
+ "_doc": "Planned look of every city person (wave 2b), applied by tools/bodies/metahuman/make_bodies.py once MetaHuman Creator Core Data is installed. Wardrobe ids are not knowable before Core Data exists: each slot lists exact wardrobe item names to try first ('items', WI_* asset names under /MetaHumanCharacter/Optional/...), then 'keywords' (all must appear in the item name, case-insensitive; best partial match otherwise). Hair colour uses the groom pipeline's parameters: melanin 0 (blond) .. 1 (black), redness 0..1, whiteness 0..1 (grey/white), lightness 0..1. Skin: u ~ melanin (0 light .. 1 dark), v ~ undertone (0 cool/pink .. 1 warm/yellow), on MetaHuman Creator's skin-tone picker. face_texture_index picks the synthesized skin detail set (pores, wrinkles); its ordering by age is unknown until Core Data exists, so it is a starting value to tune after the first render. Outfit 'colors' are matched against the outfit's instance parameters by name (e.g. PrimaryColorShirt). They are colours as seen on screen (sRGB); make_bodies.py converts them to the linear values the material takes. Core Data ships one outfit, WI_DefaultGarment (a crew-neck t-shirt and shorts, fitted to each body), so for now everyone wears it in their own colours and the planned aprons, cardigans and trousers wait for more garments. Low (far) bodies get the same choices; the assembly turns hair into cards/helmets and the server never shows strands on Low. Setting: a solarpunk village, everyday practical clothes (linen, knit, canvas, aprons, work trousers), muted natural dyes.",
  "version": 1,
  "people": {
   "mara": {
@@ -36,7 +36,24 @@
    },
    "beard": null,
    "mustache": null,
-   "outfit": null
+   "outfit": {
+    "items": [
+     "WI_DefaultGarment"
+    ],
+    "colors": {
+     "PrimaryColorShirt": [
+      0.36,
+      0.47,
+      0.3
+     ],
+     "PrimaryColorShort": [
+      0.85,
+      0.8,
+      0.7
+     ]
+    },
+    "desc": "sage-green t-shirt, cream linen shorts"
+   }
   },
   "iris": {
    "who": "Mara's neighbour, woman ~40, tall, calm",
@@ -71,7 +88,24 @@
    },
    "beard": null,
    "mustache": null,
-   "outfit": null
+   "outfit": {
+    "items": [
+     "WI_DefaultGarment"
+    ],
+    "colors": {
+     "PrimaryColorShirt": [
+      0.78,
+      0.58,
+      0.22
+     ],
+     "PrimaryColorShort": [
+      0.25,
+      0.25,
+      0.28
+     ]
+    },
+    "desc": "ochre t-shirt, charcoal shorts"
+   }
   },
   "ana": {
    "who": "barista at The Kettle, woman ~25",
@@ -106,7 +140,24 @@
    },
    "beard": null,
    "mustache": null,
-   "outfit": null
+   "outfit": {
+    "items": [
+     "WI_DefaultGarment"
+    ],
+    "colors": {
+     "PrimaryColorShirt": [
+      0.86,
+      0.84,
+      0.78
+     ],
+     "PrimaryColorShort": [
+      0.45,
+      0.3,
+      0.2
+     ]
+    },
+    "desc": "cream t-shirt, brown canvas shorts"
+   }
   },
   "tomas": {
    "who": "baker at Rise Bakery, man ~45, broad",
@@ -153,7 +204,24 @@
     "desc": "short full beard, salt and pepper"
    },
    "mustache": null,
-   "outfit": null
+   "outfit": {
+    "items": [
+     "WI_DefaultGarment"
+    ],
+    "colors": {
+     "PrimaryColorShirt": [
+      0.92,
+      0.91,
+      0.88
+     ],
+     "PrimaryColorShort": [
+      0.56,
+      0.5,
+      0.4
+     ]
+    },
+    "desc": "white t-shirt, khaki shorts"
+   }
   },
   "wen": {
    "who": "retired engineer who plays chess, man ~72, slight; the oldest and greyest",
@@ -201,7 +269,24 @@
     "whiteness": 0.95,
     "desc": "small white moustache"
    },
-   "outfit": null,
+   "outfit": {
+    "items": [
+     "WI_DefaultGarment"
+    ],
+    "colors": {
+     "PrimaryColorShirt": [
+      0.75,
+      0.78,
+      0.82
+     ],
+     "PrimaryColorShort": [
+      0.42,
+      0.4,
+      0.36
+     ]
+    },
+    "desc": "pale blue-grey t-shirt, grey-brown shorts"
+   },
    "body": {
     "fat": 0.25,
     "muscle": 0.18,
@@ -241,7 +326,24 @@
    },
    "beard": null,
    "mustache": null,
-   "outfit": null
+   "outfit": {
+    "items": [
+     "WI_DefaultGarment"
+    ],
+    "colors": {
+     "PrimaryColorShirt": [
+      0.2,
+      0.38,
+      0.4
+     ],
+     "PrimaryColorShort": [
+      0.82,
+      0.7,
+      0.45
+     ]
+    },
+    "desc": "teal t-shirt, light ochre shorts"
+   }
   },
   "kai": {
    "who": "the youngest in the village; as young as the sliders allow (138 cm, slight; MetaHuman has no child body, the head stays adult-sized)",
@@ -277,7 +379,24 @@
    },
    "beard": null,
    "mustache": null,
-   "outfit": null,
+   "outfit": {
+    "items": [
+     "WI_DefaultGarment"
+    ],
+    "colors": {
+     "PrimaryColorShirt": [
+      0.85,
+      0.55,
+      0.25
+     ],
+     "PrimaryColorShort": [
+      0.25,
+      0.32,
+      0.45
+     ]
+    },
+    "desc": "orange t-shirt, navy shorts"
+   },
    "body": {
     "height": "min",
     "fat": 0.2,

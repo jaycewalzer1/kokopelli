@@ -182,13 +182,53 @@ class WriteParts(unittest.TestCase):
             rep.write_text(json.dumps(REPORT))
             bj.write_text(json.dumps(self.bodies))
             r = subprocess.run([sys.executable, str(ROOT / "tools/bodies/write_parts.py"), "--report", str(rep), "--bodies",
-                                str(bj), "--dry-run"], capture_output=True, text=True)
+                                str(bj), "--content", "", "--dry-run"], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertEqual(json.loads(bj.read_text()), self.bodies)
             r = subprocess.run([sys.executable, str(ROOT / "tools/bodies/write_parts.py"), "--report", str(rep), "--bodies",
-                                str(bj), "--out", str(Path(d) / "w.json")], capture_output=True, text=True)
+                                str(bj), "--content", "", "--out", str(Path(d) / "w.json")], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertIn("grooms", json.loads(bj.read_text())["bodies"]["tomas"])
+
+    def test_a_part_that_never_reached_the_server_stops_the_write(self):
+        """The 2026-11-08 failure: the copy into the server left the outfit mesh behind, Bodies.json named it anyway."""
+        with tempfile.TemporaryDirectory() as d:
+            rep, bj, content = Path(d) / "r.json", Path(d) / "b.json", Path(d) / "Content"
+            rep.write_text(json.dumps({"bodies": {"tomas": {"high": tier([{"path": f"{H}/Clothing/MHC_tomas_Outfits", "class": "SkeletalMesh"}])}}}))
+            bj.write_text(json.dumps(self.bodies))
+            run = [sys.executable, str(ROOT / "tools/bodies/write_parts.py"), "--report", str(rep), "--bodies", str(bj),
+                   "--content", str(content), "--out", str(Path(d) / "w.json")]
+            content.mkdir()
+            r = subprocess.run(run, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 1, r.stdout)
+            self.assertIn("MHC_tomas_Outfits", r.stderr + r.stdout)
+            self.assertEqual(json.loads(bj.read_text()), self.bodies)          # nothing written
+            mesh = content / H[len("/Game/"):] / "Clothing" / "MHC_tomas_Outfits.uasset"
+            mesh.parent.mkdir(parents=True)
+            mesh.write_bytes(b"")
+            r = subprocess.run(run, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(json.loads(bj.read_text())["bodies"]["tomas"]["outfit"][0]["mesh"], f"{H}/Clothing/MHC_tomas_Outfits.MHC_tomas_Outfits")
+
+    def test_the_copy_into_the_server_keeps_the_outfit_mesh(self):
+        """migrate_bodies.sh leaves out the editable character MHC_<id>.uasset, not the outfit mesh named after it."""
+        script = (ROOT / "tools/bodies/migrate_bodies.sh").read_text()
+        rules = [line for line in script.splitlines() if line.startswith("rsync ")]
+        self.assertEqual(len(rules), 1, rules)
+        with tempfile.TemporaryDirectory() as d:
+            src, dst = Path(d) / "src", Path(d) / "dst"
+            keep = src / "tomas/High/tomas_high/Clothing/MHC_tomas_Outfits.uasset"
+            drop = [src / "tomas/MHC_tomas.uasset", src / "tomas/High/tomas_high/BP_tomas_high.uasset", src / "Render/L_Render.umap"]
+            for f in (keep, *drop):
+                f.parent.mkdir(parents=True, exist_ok=True)
+                f.write_bytes(b"")
+            dst.mkdir()
+            r = subprocess.run(["bash", "-c", rules[0], "bash"], env={"SRC": str(src), "DST": str(dst), "PATH": "/usr/bin:/bin"},
+                               capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertTrue((dst / keep.relative_to(src)).is_file())
+            for f in drop:
+                self.assertFalse((dst / f.relative_to(src)).exists(), f)
 
 
 class ApplyScript(unittest.TestCase):

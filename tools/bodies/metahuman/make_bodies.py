@@ -275,7 +275,14 @@ def set_wardrobe(ch, spec, rep):
         return
     cat = wardrobe_catalog()
     rep['wardrobe_catalog'] = {k: len(v) for k, v in cat.items()}
-    coll = ch.internal_collection
+    # The editor previews its own copy of the character's collection, made when the character was opened for edit, and
+    # an item's parameters (hair colour, outfit colours) only exist on a collection that has been built. Items added to
+    # ch.internal_collection after opening never reach that copy, so every parameter list came back empty ("the
+    # Collection is not built") and no colour was ever set. Edit the preview copy, as the Creator UI does, and hand it
+    # back to the character with on_edit_preview_collection.
+    preview = sub.get_preview_collection(ch)
+    coll = preview or ch.internal_collection
+    rep['wardrobe_collection'] = 'preview' if preview else 'internal'
     inst = coll.default_instance
     chosen = {}
     w = rep['wardrobe'] = {}
@@ -298,7 +305,16 @@ def set_wardrobe(ch, spec, rep):
         chosen[slot] = key
     if not chosen:
         return
-    w['_preview'] = preview_assemble(ch)
+    try:
+        w['_preview'] = preview_assemble(ch)
+        set_wardrobe_colours(inst, look, chosen, w)
+    finally:
+        if preview:
+            sub.on_edit_preview_collection(ch)
+
+
+def set_wardrobe_colours(inst, look, chosen, w):
+    """Hair colour and outfit colours, on the instance parameters the preview assembly made."""
     for slot, key in chosen.items():
         want = look[slot]
         try:
@@ -318,9 +334,10 @@ def set_wardrobe(ch, spec, rep):
                         done[pname] = want[k]
         else:
             for cname, rgb in (want.get('colors') or {}).items():
-                for p in params:  # e.g. Primary -> PrimaryColorShirt, PrimaryColorPants
+                lin = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]  # looks.json is sRGB
+                for p in params:  # e.g. Primary -> PrimaryColorShirt, PrimaryColorShort
                     if str(p.name).lower().startswith(cname.lower()) and 'color' in str(p.name).lower():
-                        p.set_color(value=unreal.LinearColor(rgb[0], rgb[1], rgb[2], 1.0))
+                        p.set_color(value=unreal.LinearColor(lin[0], lin[1], lin[2], 1.0))
                         done[str(p.name)] = rgb
         w[slot]['set'] = done
 
