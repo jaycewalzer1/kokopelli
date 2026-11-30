@@ -95,3 +95,10 @@ Notes kept beside the code they describe (beyond the READMEs above):
 - City: [`tools/city_build/kinds/README.md`](tools/city_build/kinds/README.md) and its [`CATALOG.md`](tools/city_build/kinds/CATALOG.md); the look of the city, [`tools/moodboard/VIBE.md`](tools/moodboard/VIBE.md); realism pilot assets and licences, [`tools/realism/ASSETS.md`](tools/realism/ASSETS.md).
 - Experiments: see each experiment's README for its pre-registration, handoff and report.
 - Skills for repeated workflows: [`sim-capture`](.claude/skills/sim-capture/SKILL.md), [`paint-clip`](.claude/skills/paint-clip/SKILL.md), [`closed-loop-run`](.claude/skills/closed-loop-run/SKILL.md).
+
+## License
+
+Code in this repository is MIT licensed (see [LICENSE](LICENSE)). Third-party code keeps its own license: `simworld/` and
+`vendor/concordia_patterns/` are Apache-2.0, `vendor/wm_multicontrol_upstream/` follows its upstream, and `mac_server/` is an
+Unreal Engine project, so Epic's EULA covers the engine and its content. Model weights are not in the repo and keep their
+publishers' licenses (Qwen3-VL, NVIDIA Cosmos).
