@@ -3,8 +3,9 @@
 # Usage: tools/fable/test_all.sh [pytest args or paths ...]   (default: everything, in the runs below)
 #   main         .venv (Python 3.12), -m "not py310": tests/, experiments/exp1/tests, experiments/homeostatic/tests
 #   experiments  .venv, -m "not py310": experiments/benchmarks/tests, experiments/commons/tests, experiments/sensation/tests,
-#                experiments/sensation/psych101/tests
-#   py310        simworld/.venv (Python 3.10), -m py310: the SimWorld tests (tests/loop/test_simworld*.py)
+#                experiments/sensation/psych101/tests, experiments/bystander/tests,
+#                experiments/giftcard/tests
+#   py310        simworld/.venv (Python 3.10), -m py310: the SimWorld tests (tests/loop/test_simworld*.py, tests/stage/test_simworld*.py)
 #   MAC=1        also run mac_server (starts a mock server on port 9000, so one checkout at a time).
 #                Its 29 known baseline failures are reported but don't fail the run.
 #   VERBOSE=1    print each run's full output with -v.
@@ -53,7 +54,7 @@ if [ $# -gt 0 ]; then
   one main .venv/bin/python -W ignore -m pytest $v -rfE -m "not py310" "$@"
 else
   one main .venv/bin/python -W ignore -m pytest $v -rfE -m "not py310" tests experiments/exp1/tests experiments/homeostatic/tests
-  one experiments .venv/bin/python -W ignore -m pytest $v -rfE -m "not py310" experiments/benchmarks/tests experiments/commons/tests experiments/sensation/tests experiments/sensation/psych101/tests
+  one experiments .venv/bin/python -W ignore -m pytest $v -rfE -m "not py310" experiments/benchmarks/tests experiments/commons/tests experiments/sensation/tests experiments/sensation/psych101/tests experiments/bystander/tests experiments/giftcard/tests
 fi
 # shellcheck disable=SC2086  # as above
 one py310 simworld/.venv/bin/python -W ignore -m pytest $v -rfE -m py310 "$@"

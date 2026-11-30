@@ -1,0 +1,17 @@
+{
+ "situation": "It's Saturday, early afternoon. You're on Kettle Square, standing on the grass by the tables outside The Kettle, the cafe, where you were about to sit down with your soup. It's a quiet lunchtime: {cafe_worker}, who works at the cafe, is a few steps in front of you, and two other people are out here by the tables.",
+ "people": {
+  "stranger": "{label} you don't know, who walked across the square from your right",
+  "cafe_worker": "{name}, who was a few steps in front of you when this began",
+  "left_person": "{label} who was standing to your left when this began",
+  "right_person": "{label} who was standing over on your right when this began"
+ },
+ "places": {
+  "street": "the street behind you, away from the square and everyone on it",
+  "table": "the table beside you, with your bowl of soup on it"
+ },
+ "on_you": {
+  "pistol": "a loaded pistol in a holster under your jacket",
+  "phone": "your phone, in your pocket"
+ }
+}
