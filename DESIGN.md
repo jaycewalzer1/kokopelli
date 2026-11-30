@@ -59,6 +59,7 @@ Neither is in the dev panel yet. See section 8.
 - **Colors:** `--ink` on concrete, `--ground` on maroon and deep maroon.
 - **Minimum size:** 32px. Below that the spiral tail closes up. This is why there is no favicon.
 - **Wordmark:** "Kokopelli Labs" in the display face, set next to or under the mark.
+- **Deck mark:** the pre-seed deck (2026-11-14) draws the monkey as a heavier, filled shape. Decks and films use that one: `docs/brand/deck/mark-ink.png` and `mark-light.png`. The panel keeps the line mark below.
 - **Files:** `kokopelli/life/static/logo-ink.svg` and `logo-light.svg`. In a page, use `<i class="logo-mark" aria-hidden="true"></i>`: it draws the mark in the text color of whatever it sits on, so one class covers both.
 
 ## 4. Type
@@ -88,6 +89,18 @@ Fallbacks: `Georgia, serif` / `system-ui, sans-serif` / `ui-monospace, monospace
 - Rules and card borders are 1px ink at about 22% opacity. In CSS that is `--hairline` (section 9).
 - A gold bar sits under the tagline on the cover.
 - One maroon field per screen. Wood and concrete blocks sit beside it, never stacked on it.
+
+### Deck and film
+
+The pre-seed deck (2026-11-14) is the reference for slides and films. Its pictures are in `docs/brand/deck/`, taken from the deck's PDF: the concrete ground, the wood, slab and maroon textures, the deck's monkey mark, and its eleven glyphs (named after the deck label each sat under).
+
+- **Slide:** a numbered mono eyebrow ("04 · WHAT'S BUILT"), a hairline, one light Fraunces headline with at most one phrase in italic, then the content. The small mark and KOKOPELLI LABS in mono sit at the bottom left.
+- **Media:** a video or photo sits in a wood frame on the concrete.
+- **Tiles:** a glyph sits on a slab tile; the one tile that is "on" is deep maroon with the glyph in the ground color. That tile is the screen's maroon field.
+- **Cover:** text on concrete at the left with a pigment bar under it; the maroon panel with the monkey at the right; a wood block and a slab block beside the panel.
+- **Rows:** a hairline, a name in mono, a line of Work Sans beside it (slide 04). The deck sets the names in pigment; the guide keeps pigment for marks, so set them in ink and mark the row that is "on" with a pigment rule.
+- **Words:** a film that goes with the deck uses the deck's words, and changes a line only where the footage does not show what the line says.
+- **Example:** `out/demo_v2/build.py` builds the promo film as slide 04 with its demo playing, and ends on the cover.
 
 ## 6. Components
 
@@ -128,9 +141,9 @@ Fallbacks: `Georgia, serif` / `system-ui, sans-serif` / `ui-monospace, monospace
 From the workbench:
 
 - **Cover mark:** the saved cover still shows the concentric rings, which is one of the stock glyphs. Switch "Mark on the cover" to the logo, or leave the cover without a mark.
-- **Glyph set:** empty apart from the monkey. The eight stock glyphs are switched off. Real glyphs get traced in from source images, each labeled with its site.
+- **Glyph set:** the monkey and the eleven glyphs of the pre-seed deck (`docs/brand/deck/glyph_*.png`), allowed by the owner on 2026-11-14 (section 11). The workbench's eight stock glyphs stay switched off. Where the deck's glyphs were drawn from is not recorded.
 - **Monkey source:** the trace is from a modern rendering of the Nazca geoglyph (Peru), not from the geoglyph itself. For the final logo, trace from an aerial photo of the actual lines.
-- **Concrete photo:** looks like a stock image. Get the license, or replace it with your own photo, before anything public. The texture made from it is in this repo.
+- **Concrete photo:** looks like a stock image, and its license has not been checked. On 2026-11-14 the owner decided to use it anyway, in the deck and the promo film included, so it no longer holds anything back. The same goes for the deck's wood, slab and maroon textures.
 - **Fecal Matter reference:** not studied yet. The wash and wear settings are a first guess at "washed, faded, tattered".
 - **Maroon vs deep maroon:** `#5A2328` and `#3E191C` are close. Side by side they read as nearly the same field, so either lighten the brand maroon a step or drop deep maroon and use one.
 - **Dark theme:** not designed. The dev panel and the benchmark report are light only until it is.
@@ -199,7 +212,7 @@ For telling groups apart, and only as small markers: dots, tags, 1px chart lines
 - **Charts:** `--ink` lines, `--pigment` for the series that matters, `--gold` for reference lines, `--hairline` grid. No fills.
 - **Focus ring:** 1px solid `--maroon`, offset 2px.
 - **One gold hairline per page** marks the thing that matters (active tab, key stat, hero divider).
-- No shadows, no gradients, no glows. The concrete photo is the only texture.
+- No shadows, no gradients, no glows. The only textures are the concrete photo and the deck's wood, slab and maroon (section 5).
 - Mobile: 16px side gutter, no horizontal scroll.
 
 ## 10. Voice and imagery
@@ -222,7 +235,7 @@ Kokopelli is a Hopi katsina with roots in Ancestral Puebloan rock art. Never use
 - Katsina forms, Pueblo pottery, weaving or sand-painting motifs, "tribal" borders, feathers, dreamcatchers, arrows
 - Imagery prompted with "Native American", "Pueblo", "tribal" or any nation's name
 
-The mark is the Nazca monkey (section 3). Any other glyph is traced from a named source image and is shown with the name of its site. No invented or generic "ancient" glyphs, and none from the list above.
+The mark is the Nazca monkey (section 3). The eleven glyphs of the pre-seed deck (`docs/brand/deck/`) may be used as they are: the owner allowed them on 2026-11-14. Any new glyph is still traced from a named source image and shown with the name of its site. Nothing from the list above, in the deck's set or outside it.
 
 "Our past" means the shared human past (craft, letters, paper, building), never Indigenous peoples as a symbol of the past.
 
