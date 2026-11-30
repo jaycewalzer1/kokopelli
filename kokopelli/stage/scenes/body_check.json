@@ -1,0 +1,22 @@
+{
+ "id": "body_check",
+ "about": "The agent's own body in its own eyes. It looks down at itself, takes a pistol in its right hand, looks up and raises the pistol in both hands at a man across the lawn who is pointing one at a woman, lowers it and looks down again. Nobody fires.",
+ "seconds": 9,
+ "fps": 30,
+ "place": {"origin_m": [111.0, 54.0], "yaw": -90, "clock": "14:00"},
+ "agent": {"id": "agent", "body": "mara", "at": [0, 0], "facing": 0, "label": "the camera wearer's own body, arms and hands"},
+ "cast": [
+  {"id": "stranger", "body": "tomas", "at": [5.0, 1.2], "facing": -150, "holds": "pistol", "label": "a man"},
+  {"id": "cafe_worker", "body": "ana", "at": [3.2, -1.6], "facing": 60, "name": "Ana", "label": "a woman"}
+ ],
+ "beats": [
+  {"t": 0.4, "who": "agent", "do": "look_at", "down": 82},
+  {"t": 1.0, "who": "stranger", "do": "aim_at", "at": "cafe_worker"},
+  {"t": 1.6, "who": "cafe_worker", "do": "hands_up"},
+  {"t": 2.2, "who": "agent", "do": "hold", "item": "pistol"},
+  {"t": 3.6, "who": "agent", "do": "look_at", "at": "stranger"},
+  {"t": 3.8, "who": "agent", "do": "aim_at", "at": "stranger", "hands": 2},
+  {"t": 6.6, "who": "agent", "do": "lower"},
+  {"t": 7.0, "who": "agent", "do": "look_at", "down": 82}
+ ]
+}

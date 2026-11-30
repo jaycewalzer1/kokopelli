@@ -24,14 +24,17 @@ def ask(prompt, images=(), max_tokens=512, temperature=0.0):
     return result.text.strip()
 
 
-def chat(system, user, max_tokens=512, temperature=0.7, seed=None):
-    """Return the whole result, with its timings and token counts, for a system and user message."""
+def chat(system, user, max_tokens=512, temperature=0.7, seed=None, images=()):
+    """Return the whole result, with its timings and token counts, for a system and user message. Image paths, if
+    any, go with the user message, in order."""
     model, processor = load_llm()
     if seed is not None:
         mx.random.seed(seed)
+    images = [str(image) for image in images]
     messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
-    formatted = apply_chat_template(processor, model.config, messages)
-    return generate(model, processor, formatted, max_tokens=max_tokens, temperature=temperature)  # pyright: ignore[reportArgumentType]  # mlx_vlm's annotations are narrower than what it accepts
+    formatted = apply_chat_template(processor, model.config, messages, num_images=len(images))
+    return generate(model, processor, formatted, image=images or None,  # pyright: ignore[reportArgumentType]  # mlx_vlm's annotations are narrower than what it accepts
+                    max_tokens=max_tokens, temperature=temperature)
 
 
 def unload():
